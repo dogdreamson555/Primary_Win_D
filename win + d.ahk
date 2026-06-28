@@ -10,26 +10,35 @@ TogglePrimaryDesktop() {
 
     static toggled := false
     static minimizedList := []
+    static restoreFrontHwnd := 0
 
     if toggled {
-        RestoreWindows(minimizedList)
+        RestoreWindows(minimizedList, restoreFrontHwnd)
         minimizedList := []
+        restoreFrontHwnd := 0
         toggled := false
         return
     }
 
-    minimizedList := MinimizePrimaryWindows()
+    minimizedList := MinimizePrimaryWindows(&restoreFrontHwnd)
     toggled := minimizedList.Length > 0
+    if !toggled
+        restoreFrontHwnd := 0
 }
 
-MinimizePrimaryWindows() {
+MinimizePrimaryWindows(&restoreFrontHwnd) {
     monitorInfo := GetMonitorInfo()
     minimized := []
+    activeHwnd := WinExist("A")
+    restoreFrontHwnd := 0
 
     for hwnd in WinGetList() {
         try {
             if !ShouldMinimizeWindow(hwnd, monitorInfo)
                 continue
+
+            if (restoreFrontHwnd == 0 || hwnd == activeHwnd)
+                restoreFrontHwnd := hwnd
 
             WinMinimize("ahk_id " hwnd)
             minimized.Push(hwnd)
@@ -42,7 +51,7 @@ MinimizePrimaryWindows() {
     return minimized
 }
 
-RestoreWindows(windows) {
+RestoreWindows(windows, restoreFrontHwnd := 0) {
     ; 逆序恢复，尽量保留按下 Win+D 前的窗口层级。
     Loop windows.Length {
         hwnd := windows[windows.Length - A_Index + 1]
@@ -54,6 +63,21 @@ RestoreWindows(windows) {
         } catch {
             continue
         }
+    }
+
+    ActivateRestoredWindow(restoreFrontHwnd)
+}
+
+ActivateRestoredWindow(hwnd) {
+    if !hwnd
+        return
+
+    winTitle := "ahk_id " hwnd
+    try {
+        if (WinExist(winTitle) && WinGetMinMax(winTitle) != -1)
+            WinActivate(winTitle)
+    } catch {
+        ; 目标窗口可能已关闭或拒绝激活，恢复流程不因此失败。
     }
 }
 
