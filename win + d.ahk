@@ -1,7 +1,9 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-SetWinDelay(0)
+; 窗口筛选会连续调用多个 WinGet* 函数。0 会在每次调用后执行 Sleep(0)，
+; 窗口较多时会因反复让出时间片产生可感知延迟；-1 可取消这层隐式等待。
+SetWinDelay(-1)
 
 #d::TogglePrimaryDesktop()
 
@@ -110,9 +112,11 @@ ShouldMinimizeWindow(hwnd, monitorInfo) {
         return false
 
     ignoredProcesses := GetIgnoredProcesses()
-    processName := StrLower(WinGetProcessName(winTitle))
-    if ignoredProcesses.Has(processName)
-        return false
+    if (ignoredProcesses.Count > 0) {
+        processName := StrLower(WinGetProcessName(winTitle))
+        if ignoredProcesses.Has(processName)
+            return false
+    }
 
     return WindowBelongsToPrimaryMonitor(winTitle, monitorInfo)
 }
