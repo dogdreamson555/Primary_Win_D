@@ -12,18 +12,40 @@ TogglePrimaryDesktop() {
     static minimizedList := []
     static restoreFrontHwnd := 0
 
-    if toggled {
-        RestoreWindows(minimizedList, restoreFrontHwnd)
-        minimizedList := []
-        restoreFrontHwnd := 0
-        toggled := false
+    currentFrontHwnd := 0
+    newlyMinimized := MinimizePrimaryWindows(&currentFrontHwnd)
+
+    ; 显示桌面后可能又打开了新窗口，或通过 Alt+Tab 切出了已最小化窗口。
+    ; 此时应继续隐藏可见窗口，而不是立即恢复上一批窗口。
+    if (newlyMinimized.Length > 0) {
+        AppendUniqueWindows(minimizedList, newlyMinimized)
+        if currentFrontHwnd
+            restoreFrontHwnd := currentFrontHwnd
+        toggled := true
         return
     }
 
-    minimizedList := MinimizePrimaryWindows(&restoreFrontHwnd)
-    toggled := minimizedList.Length > 0
     if !toggled
-        restoreFrontHwnd := 0
+        return
+
+    RestoreWindows(minimizedList, restoreFrontHwnd)
+    minimizedList := []
+    restoreFrontHwnd := 0
+    toggled := false
+}
+
+AppendUniqueWindows(target, source) {
+    existing := Map()
+    for hwnd in target
+        existing[hwnd] := true
+
+    for hwnd in source {
+        if existing.Has(hwnd)
+            continue
+
+        target.Push(hwnd)
+        existing[hwnd] := true
+    }
 }
 
 MinimizePrimaryWindows(&restoreFrontHwnd) {
